@@ -160,7 +160,7 @@ untouched.
 
 | Entity | |
 | --- | --- |
-| `alarm_control_panel` | Arm home, arm away, disarm |
+| `alarm_control_panel` | Arm home, arm away, disarm — and arm night where the panel has it. On a DSC panel, Stay is arm home |
 | `binary_sensor.*_cloud_connection` | **The important one** — off means you are looking at cached data |
 | `binary_sensor.*_problem` | Active troubles, with type, zone and room |
 | `binary_sensor.*_triggered` | An alarm is active |

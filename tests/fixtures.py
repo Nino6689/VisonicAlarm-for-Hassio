@@ -1123,3 +1123,47 @@ PANELS: list[dict[str, Any]] = [
         },
     }
 ]
+
+
+# The arm states of a DSC PowerSeries Neo (HS2032) on the same cloud, from a
+# user's diagnostics (VisonicAlarm-for-Hassio#4). DSC calls home mode STAY and
+# adds NIGHT; there is no HOME.
+DSC_STATE_SETS: dict[str, Any] = {
+    "all": [
+        {
+            "name": "AWAY",
+            "settable": True,
+            "options": ["NOENTRY"],
+            "statuses": ["EXIT", "ENTRY", "HOLD"],
+            "transitions": ["DISARM", "STAY"],
+        },
+        {
+            "name": "NIGHT",
+            "settable": True,
+            "options": [],
+            "statuses": ["EXIT", "ENTRY", "HOLD"],
+            "transitions": ["DISARM", "AWAY", "STAY"],
+        },
+        {
+            "name": "STAY",
+            "settable": True,
+            "options": ["NOENTRY", "NOEXIT"],
+            "statuses": ["EXIT", "ENTRY", "HOLD"],
+            "transitions": ["DISARM", "AWAY", "NIGHT"],
+        },
+        {
+            "name": "DISARM",
+            "settable": True,
+            "options": [],
+            "statuses": [],
+            "transitions": ["DISARM", "STAY", "NIGHT", "AWAY"],
+        },
+        {
+            "name": "PROGRAMMING",
+            "settable": False,
+            "options": [],
+            "statuses": [],
+            "transitions": [],
+        },
+    ]
+}

@@ -47,10 +47,18 @@ SLOW_SCAN_INTERVAL: Final = timedelta(minutes=5)
 # Panel arm states as reported by the API.
 STATE_AWAY: Final = "AWAY"
 STATE_HOME: Final = "HOME"
+# DSC panels call their home mode STAY and add a NIGHT mode.
+STATE_STAY: Final = "STAY"
+STATE_NIGHT: Final = "NIGHT"
 STATE_DISARM: Final = "DISARM"
 STATE_ARMING: Final = "ARMING"
 STATE_ENTRY_DELAY: Final = "ENTRYDELAY"
 STATE_ALARM: Final = "ALARM"
+
+# The panel's names for "armed home", in order of preference.
+HOME_STATES: Final = (STATE_HOME, STATE_STAY)
+# Every armed state, for exit delay and alarm detection.
+ARMED_STATES: Final = (STATE_HOME, STATE_STAY, STATE_NIGHT, STATE_AWAY)
 
 # Zone types that are only live while the system is armed away.
 ZONE_INTERIOR: Final = "INTERIOR"
