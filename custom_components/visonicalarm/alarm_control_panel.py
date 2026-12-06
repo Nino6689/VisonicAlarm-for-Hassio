@@ -19,12 +19,15 @@ from .const import (
     CONF_NO_PIN_REQUIRED,
     CONF_USER_CODE,
     DOMAIN,
+    HOME_STATES,
     STATE_ALARM,
     STATE_ARMING,
     STATE_AWAY,
     STATE_DISARM,
     STATE_ENTRY_DELAY,
     STATE_HOME,
+    STATE_NIGHT,
+    STATE_STAY,
 )
 from .coordinator import VisonicConfigEntry, VisonicDataUpdateCoordinator
 from .entity import VisonicEntity
@@ -34,6 +37,8 @@ PARALLEL_UPDATES = 1
 STATE_MAP = {
     STATE_AWAY: AlarmControlPanelState.ARMED_AWAY,
     STATE_HOME: AlarmControlPanelState.ARMED_HOME,
+    STATE_STAY: AlarmControlPanelState.ARMED_HOME,
+    STATE_NIGHT: AlarmControlPanelState.ARMED_NIGHT,
     STATE_DISARM: AlarmControlPanelState.DISARMED,
     STATE_ARMING: AlarmControlPanelState.ARMING,
     STATE_ENTRY_DELAY: AlarmControlPanelState.PENDING,
@@ -63,6 +68,29 @@ class VisonicAlarmPanel(VisonicEntity, AlarmControlPanelEntity):
         self._code = coordinator.config_entry.data[CONF_USER_CODE]
 
     @property
+    def _settable_states(self) -> set[str]:
+        """Arm states the panel lists as settable in ``panel_info.state_sets``.
+
+        A panel that lists none is assumed to take HOME and AWAY.
+        """
+        state_sets = self.coordinator.data.panel_info.get("state_sets") or {}
+        names: set[str] = {
+            name
+            for states in state_sets.values()
+            for entry in states
+            if isinstance(entry, dict)
+            and entry.get("settable")
+            and isinstance(name := entry.get("name"), str)
+        }
+        return names or {STATE_HOME, STATE_AWAY}
+
+    @property
+    def _home_state(self) -> str:
+        """The panel's name for armed home: HOME, or STAY on a DSC panel."""
+        names = self._settable_states
+        return next((state for state in HOME_STATES if state in names), STATE_HOME)
+
+    @property
     def supported_features(self) -> AlarmControlPanelEntityFeature:
         """Arm modes the panel advertises.
 
@@ -70,19 +98,13 @@ class VisonicAlarmPanel(VisonicEntity, AlarmControlPanelEntity):
         not offer it, rather than hard-coding both.
         """
         features = AlarmControlPanelEntityFeature(0)
-        state_sets = self.coordinator.data.panel_info.get("state_sets") or {}
-        names = {
-            entry.get("name")
-            for states in state_sets.values()
-            for entry in states
-            if isinstance(entry, dict) and entry.get("settable")
-        }
-        if not names:
-            names = {STATE_HOME, STATE_AWAY}
-        if STATE_HOME in names:
+        names = self._settable_states
+        if names.intersection(HOME_STATES):
             features |= AlarmControlPanelEntityFeature.ARM_HOME
         if STATE_AWAY in names:
             features |= AlarmControlPanelEntityFeature.ARM_AWAY
+        if STATE_NIGHT in names:
+            features |= AlarmControlPanelEntityFeature.ARM_NIGHT
         return features
 
     @property
@@ -168,10 +190,16 @@ class VisonicAlarmPanel(VisonicEntity, AlarmControlPanelEntity):
         """Send arm home command."""
         self._check_code(code)
         self._check_ready()
-        await self._async_set(STATE_HOME)
+        await self._async_set(self._home_state)
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         """Send arm away command."""
         self._check_code(code)
         self._check_ready()
         await self._async_set(STATE_AWAY)
+
+    async def async_alarm_arm_night(self, code: str | None = None) -> None:
+        """Send arm night command."""
+        self._check_code(code)
+        self._check_ready()
+        await self._async_set(STATE_NIGHT)

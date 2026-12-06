@@ -16,10 +16,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import (
+    HOME_STATES,
     STATE_ARMING,
     STATE_AWAY,
     STATE_DISARM,
-    STATE_HOME,
     SUBTYPE_CURTAIN,
     SUBTYPE_MOTION,
     ZONE_24H,
@@ -265,7 +265,7 @@ def _zone_active(alarm_state: str | None, device: VisonicDevice) -> bool | None:
     zone = device.zone_type
     if alarm_state in (STATE_DISARM, STATE_ARMING):
         return ZONE_24H in zone
-    if alarm_state == STATE_HOME:
+    if alarm_state in HOME_STATES:
         return ZONE_INTERIOR not in zone
     if alarm_state in (STATE_AWAY, "DISARMING"):
         return True

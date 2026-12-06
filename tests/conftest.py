@@ -60,6 +60,8 @@ class FakeApi:
         """Start from a pristine copy of the fixtures."""
         self.rest_version = "14.0"
         self.status = copy.deepcopy(STATUS)
+        self.panel_info = copy.deepcopy(PANEL_INFO)
+        self.alarms = copy.deepcopy(ALARMS)
         self.devices = copy.deepcopy(DEVICES)
         self.troubles = copy.deepcopy(TROUBLES)
         self.events = copy.deepcopy(EVENTS)
@@ -73,7 +75,7 @@ class FakeApi:
         self.connect_calls += 1
 
     async def async_get_panel_info(self) -> dict[str, Any]:
-        return copy.deepcopy(PANEL_INFO)
+        return copy.deepcopy(self.panel_info)
 
     async def async_get_status(self) -> dict[str, Any]:
         return copy.deepcopy(self.status)
@@ -82,7 +84,7 @@ class FakeApi:
         return copy.deepcopy(self.devices)
 
     async def async_get_alarms(self) -> list[dict[str, Any]]:
-        return copy.deepcopy(ALARMS)
+        return copy.deepcopy(self.alarms)
 
     async def async_get_troubles(self) -> list[dict[str, Any]]:
         return copy.deepcopy(self.troubles)

@@ -328,7 +328,7 @@ class VisonicApi:
     # -- commands ----------------------------------------------------------
 
     async def async_set_state(self, state: str, partition: int = -1) -> Any:
-        """Arm or disarm. ``state`` is one of HOME, AWAY, DISARM."""
+        """Arm or disarm. ``state`` is a settable state such as HOME, STAY, NIGHT, AWAY or DISARM."""
         return await self._post(
             "set_state",
             {"partition": partition, "state": state, "code": self._user_code},
