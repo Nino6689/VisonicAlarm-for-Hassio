@@ -217,6 +217,9 @@ class TestTheClientAsksWhatTheAccountHolds:
             ({"error": "nope"}, 500),
             ({"panels": [HOUSE]}, 200),
             (None, 200),
+            # Entries, but none with a serial: not the same as holding none.
+            ([{"alias": "House"}], 200),
+            (["junk", {"panel_serial": ""}], 200),
         ],
     )
     async def test_a_list_that_cannot_be_read_is_no_list(
