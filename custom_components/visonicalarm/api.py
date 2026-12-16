@@ -105,6 +105,19 @@ def _refuses_panel_serial(error: VisonicResponseError) -> bool:
     )
 
 
+def _refuses_login(error: VisonicResponseError) -> bool:
+    """Whether a refused sign-in says the email and password do not match.
+
+    Reported from a PowerManage server (#7): ``/auth`` answers a wrong email or
+    password with a 400 carrying ``WrongCombination``, not with a 401. Looked
+    for anywhere in the body, as only the code itself was reported.
+    """
+    if error.status != 400:
+        return False
+    letters = "".join(char for char in error.body.lower() if char.isalpha())
+    return "wrongcombination" in letters
+
+
 def _is_auth_failure(status: int, body: str) -> bool:
     """Whether a response means the tokens are no longer good.
 
@@ -260,17 +273,22 @@ class VisonicApi:
         self._rest_version = rest_version
         self._base = f"{SCHEME}://{self._hostname}/rest_api/{rest_version}"
 
-        auth = await self._raw(
-            "POST",
-            f"{self._base}/auth",
-            payload={
-                "email": self._user_email,
-                "password": self._user_password,
-                "app_id": self._app_id,
-            },
-            user_token=False,
-            session_token=False,
-        )
+        try:
+            auth = await self._raw(
+                "POST",
+                f"{self._base}/auth",
+                payload={
+                    "email": self._user_email,
+                    "password": self._user_password,
+                    "app_id": self._app_id,
+                },
+                user_token=False,
+                session_token=False,
+            )
+        except VisonicResponseError as err:
+            if not _refuses_login(err):
+                raise
+            raise VisonicAuthError("The server refused the email and password") from err
         self._user_token = auth["user_token"]
 
         try:

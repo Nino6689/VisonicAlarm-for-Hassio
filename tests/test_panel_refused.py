@@ -415,3 +415,49 @@ class TestAPanelIdCopiedWithSpacesRoundIt:
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert result["data"][CONF_PANEL_ID] == 123456
+
+
+WRONG_COMBINATION = (
+    '{"error":400,"error_message":"Wrong combination","error_reason_code":"WrongCombination"}'
+)
+
+
+class TestWrongEmailOrPassword:
+    """#7: ``/auth`` refuses a bad sign-in with a 400, not a 401."""
+
+    async def _client_for(self, hass, aiohttp_server, body: str, status: int = 400) -> VisonicApi:
+        async def version(_request: web.Request) -> web.Response:
+            return web.json_response({"rest_versions": ["15.0"]})
+
+        async def auth(_request: web.Request) -> web.Response:
+            return web.Response(text=body, status=status, content_type="application/json")
+
+        app = web.Application()
+        app.router.add_get("/rest_api/version", version)
+        app.router.add_post("/rest_api/15.0/auth", auth)
+        return _client(hass, await aiohttp_server(app))
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            WRONG_COMBINATION,
+            '{"error_reason_code":"WrongCombination"}',
+            '{"error_message":"Wrong combination"}',
+            "WrongCombination",
+        ],
+    )
+    async def test_is_a_credentials_error(self, hass, aiohttp_server, socket_enabled, body) -> None:
+        api = await self._client_for(hass, aiohttp_server, body)
+        with pytest.raises(VisonicAuthError):
+            await api.async_connect()
+
+    @pytest.mark.parametrize("body", ['{"error_message":"Bad Request Params"}', ""])
+    async def test_another_400_is_not(self, hass, aiohttp_server, socket_enabled, body) -> None:
+        api = await self._client_for(hass, aiohttp_server, body)
+        with pytest.raises(VisonicResponseError):
+            await api.async_connect()
+
+    async def test_a_server_fault_is_not(self, hass, aiohttp_server, socket_enabled) -> None:
+        api = await self._client_for(hass, aiohttp_server, WRONG_COMBINATION, status=500)
+        with pytest.raises(VisonicResponseError):
+            await api.async_connect()
