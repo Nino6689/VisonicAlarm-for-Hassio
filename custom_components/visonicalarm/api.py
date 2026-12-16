@@ -304,11 +304,16 @@ class VisonicApi:
             return None
         if not isinstance(panels, list):
             return None
-        return [
+        held = [
             {"serial": str(panel["panel_serial"]), "alias": str(panel.get("alias") or "")}
             for panel in panels
             if isinstance(panel, dict) and panel.get("panel_serial")
         ]
+        if panels and not held:
+            # Entries, and not one of them readable: that is an unread list,
+            # not an account that holds no panel.
+            return None
+        return held
 
     async def async_is_session_valid(self) -> bool:
         """Probe the API to see whether the current session still works."""
