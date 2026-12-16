@@ -24,6 +24,7 @@ Behaviour worth knowing, all established against the live API:
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any, Final
 
@@ -50,6 +51,58 @@ class VisonicAuthError(VisonicError):
 
 class VisonicConnectionError(VisonicError):
     """The Visonic cloud could not be reached."""
+
+
+class VisonicResponseError(VisonicError):
+    """The server answered, and refused the request."""
+
+    def __init__(self, message: str, status: int, body: str) -> None:
+        """Keep the answer, so a caller can tell one refusal from another."""
+        super().__init__(message)
+        self.status = status
+        self.body = body
+
+
+class VisonicPanelError(VisonicError):
+    """The server will not open this panel for the signed-in account.
+
+    The email and password were accepted, so this is not a credentials
+    failure: the account is real, and the panel ID is what the server
+    objects to. ``panels`` is what the account does hold on that server, as
+    ``{"serial": ..., "alias": ...}``, or None when that could not be read.
+    It turns "panel_serial incorrect" into something a person can act on:
+    a different ID to type, or a different server to look on.
+    """
+
+    def __init__(self, panel_id: str, panels: list[dict[str, str]] | None) -> None:
+        """Describe the refusal without putting anyone's panel IDs in a log."""
+        held = "could not be listed" if panels is None else f"number {len(panels)}"
+        super().__init__(f"The server refused this panel ID; the panels on this account {held}")
+        self.panel_id = panel_id
+        self.panels = panels
+
+    @property
+    def is_listed(self) -> bool:
+        """Whether the account holds the very panel the server refused."""
+        return any(panel["serial"] == self.panel_id for panel in self.panels or [])
+
+
+def _refuses_panel_serial(error: VisonicResponseError) -> bool:
+    """Whether a refusal names the panel serial as what is wrong.
+
+    Seen from a PowerManage server on REST 15.0 at panel login: a 400 whose
+    ``extras`` hold ``{"key": "panel_serial", "value": "incorrect"}``.
+    """
+    if error.status != 400:
+        return False
+    try:
+        answer = json.loads(error.body)
+    except ValueError:
+        return False
+    extras = answer.get("extras") if isinstance(answer, dict) else None
+    return isinstance(extras, list) and any(
+        isinstance(extra, dict) and extra.get("key") == "panel_serial" for extra in extras
+    )
 
 
 def _is_auth_failure(status: int, body: str) -> bool:
@@ -139,7 +192,11 @@ class VisonicApi:
                         f"{method} {url} rejected ({response.status}): {body[:200]}"
                     )
                 if response.status >= 400:
-                    raise VisonicError(f"{method} {url} returned {response.status}: {body[:200]}")
+                    raise VisonicResponseError(
+                        f"{method} {url} returned {response.status}: {body[:200]}",
+                        response.status,
+                        body,
+                    )
                 if not body:
                     return None
                 try:
@@ -216,19 +273,42 @@ class VisonicApi:
         )
         self._user_token = auth["user_token"]
 
-        panel = await self._raw(
-            "POST",
-            f"{self._base}/panel/login",
-            payload={
-                "user_code": self._user_code,
-                "app_type": APP_TYPE,
-                "app_id": self._app_id,
-                "panel_serial": self._panel_id,
-            },
-            session_token=False,
-        )
+        try:
+            panel = await self._raw(
+                "POST",
+                f"{self._base}/panel/login",
+                payload={
+                    "user_code": self._user_code,
+                    "app_type": APP_TYPE,
+                    "app_id": self._app_id,
+                    "panel_serial": self._panel_id,
+                },
+                session_token=False,
+            )
+        except VisonicResponseError as err:
+            if not _refuses_panel_serial(err):
+                raise
+            raise VisonicPanelError(self._panel_id, await self._async_account_panels()) from err
         self._session_token = panel["session_token"]
         _LOGGER.debug("Visonic session established (REST %s)", rest_version)
+
+    async def _async_account_panels(self) -> list[dict[str, str]] | None:
+        """List the panels the signed-in account holds; None if that can't be read.
+
+        The list needs only the user token, so it can be read at the very
+        point a panel login has just been refused (checked on REST 15.0).
+        """
+        try:
+            panels = await self._raw("GET", f"{self._base}/panels", session_token=False)
+        except VisonicError:
+            return None
+        if not isinstance(panels, list):
+            return None
+        return [
+            {"serial": str(panel["panel_serial"]), "alias": str(panel.get("alias") or "")}
+            for panel in panels
+            if isinstance(panel, dict) and panel.get("panel_serial")
+        ]
 
     async def async_is_session_valid(self) -> bool:
         """Probe the API to see whether the current session still works."""

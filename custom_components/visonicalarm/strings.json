@@ -57,12 +57,18 @@
     "error": {
       "cannot_connect": "Could not reach that server. Check the monitoring server address is spelled correctly and that Home Assistant has internet access.",
       "invalid_auth": "Visonic rejected those details. The most common causes are using the keypad PIN as the account password, a mistyped panel serial, or an installer code instead of your own user code. Confirm the same details work in the Visonic GO or Connect Alarm app.",
+      "panel_not_on_account": "Your email and password were accepted, but the server does not know panel {panel_id} for this account. The panels it lists for you are: {panels}. Enter the panel ID exactly as shown there.",
+      "no_panels": "Your email and password were accepted, but this account has no alarm panel on this server. The panel is probably registered on a different server, or under a different app account. Check the server name in the app's About or Server screen.",
+      "panel_refused": "Your email and password were accepted, but the server refused panel ID {panel_id}. Check it against the app. If it is right, please report this on the integration's issue tracker, saying which server and app you use.",
       "unknown": "Unexpected error. Check the Home Assistant log for details."
     },
     "abort": {
       "already_configured": "This panel is already set up.",
       "cannot_connect": "Could not reach the Visonic server, so the YAML configuration was not imported.",
       "invalid_auth": "The credentials in your YAML configuration were rejected, so it was not imported.",
+      "panel_not_on_account": "The server does not know panel {panel_id} for the account in your YAML configuration, so it was not imported. The panels it lists for that account are: {panels}.",
+      "no_panels": "The account in your YAML configuration has no alarm panel on that server, so it was not imported.",
+      "panel_refused": "The server refused panel ID {panel_id} from your YAML configuration, so it was not imported.",
       "unknown": "Unexpected error importing the YAML configuration.",
       "reauth_successful": "Reconnected successfully.",
       "reconfigure_successful": "Settings updated.",
