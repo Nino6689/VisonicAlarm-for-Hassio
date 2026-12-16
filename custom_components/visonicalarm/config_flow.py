@@ -31,7 +31,13 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .api import VisonicApi, VisonicAuthError, VisonicConnectionError, VisonicError
+from .api import (
+    VisonicApi,
+    VisonicAuthError,
+    VisonicConnectionError,
+    VisonicError,
+    VisonicPanelError,
+)
 from .const import (
     CONF_APP_ID,
     CONF_EVENT_HOUR_OFFSET,
@@ -74,13 +80,43 @@ def _user_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
     )
 
 
+def _tidy(data: dict[str, Any]) -> dict[str, Any]:
+    """Drop the stray spaces a copied panel ID arrives with."""
+    if isinstance(data.get(CONF_PANEL_ID), str):
+        data[CONF_PANEL_ID] = data[CONF_PANEL_ID].strip()
+    return data
+
+
+def _panel_refusal(error: VisonicPanelError) -> tuple[str, dict[str, str]]:
+    """Say what a refused panel ID most likely means, and what to do next.
+
+    The server's own answer is "panel_serial incorrect" whatever the cause.
+    What the account holds on that server tells the causes apart.
+    """
+    placeholders = {"panel_id": error.panel_id, "panels": ""}
+
+    if error.panels is None or error.is_listed:
+        # Nothing more is known, or the account does hold it and the server
+        # refused it all the same: neither is something retyping will fix.
+        return "panel_refused", placeholders
+    if not error.panels:
+        return "no_panels", placeholders
+
+    placeholders["panels"] = ", ".join(
+        f"{panel['serial']} ({panel['alias']})" if panel["alias"] else panel["serial"]
+        for panel in error.panels
+    )
+    return "panel_not_on_account", placeholders
+
+
 async def _async_validate(
     hass: Any, data: Mapping[str, Any]
-) -> tuple[dict[str, Any], dict[str, str]]:
+) -> tuple[dict[str, Any], dict[str, str], dict[str, str]]:
     """Try the credentials against the panel.
 
     Quality scale (test-before-configure): the flow must not create an entry it
-    cannot use. Returns ``(panel_info, errors)``.
+    cannot use. Returns ``(panel_info, errors, placeholders)``; the
+    placeholders are what the error's text refers to, if anything.
     """
     api = VisonicApi(
         async_get_clientsession(hass),
@@ -93,14 +129,17 @@ async def _async_validate(
     )
     try:
         await api.async_connect()
-        return await api.async_get_panel_info(), {}
+        return await api.async_get_panel_info(), {}, {}
     except VisonicAuthError:
-        return {}, {"base": "invalid_auth"}
+        return {}, {"base": "invalid_auth"}, {}
     except VisonicConnectionError:
-        return {}, {"base": "cannot_connect"}
+        return {}, {"base": "cannot_connect"}, {}
+    except VisonicPanelError as err:
+        reason, placeholders = _panel_refusal(err)
+        return {}, {"base": reason}, placeholders
     except VisonicError:
         _LOGGER.exception("Unexpected error validating Visonic credentials")
-        return {}, {"base": "unknown"}
+        return {}, {"base": "unknown"}, {}
 
 
 class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -123,14 +162,16 @@ class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Collect credentials from the user."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
 
         if user_input is not None:
+            _tidy(user_input)
             # The app id is an arbitrary client identifier. Generating one keeps
             # the form short and avoids two installs sharing an id.
             if not user_input.get(CONF_APP_ID):
                 user_input[CONF_APP_ID] = str(uuid.uuid4())
 
-            info, errors = await _async_validate(self.hass, user_input)
+            info, errors, placeholders = await _async_validate(self.hass, user_input)
             if not errors:
                 serial = info.get("serial") or user_input[CONF_PANEL_ID]
                 await self.async_set_unique_id(str(serial))
@@ -144,6 +185,7 @@ class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=_user_schema(user_input),
             errors=errors,
+            description_placeholders=placeholders,
         )
 
     async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
@@ -156,9 +198,9 @@ class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
         if not import_data.get(CONF_APP_ID):
             import_data[CONF_APP_ID] = str(uuid.uuid4())
 
-        info, errors = await _async_validate(self.hass, import_data)
+        info, errors, placeholders = await _async_validate(self.hass, _tidy(import_data))
         if errors:
-            return self.async_abort(reason=errors["base"])
+            return self.async_abort(reason=errors["base"], description_placeholders=placeholders)
 
         serial = info.get("serial") or import_data[CONF_PANEL_ID]
         await self.async_set_unique_id(str(serial))
@@ -185,12 +227,13 @@ class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Ask for fresh credentials and update the existing entry."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         entry = self._reauth_entry
         assert entry is not None
 
         if user_input is not None:
-            merged = {**entry.data, **user_input}
-            _info, errors = await _async_validate(self.hass, merged)
+            merged = _tidy({**entry.data, **user_input})
+            _info, errors, placeholders = await _async_validate(self.hass, merged)
             if not errors:
                 return self.async_update_reload_and_abort(entry, data=merged)
 
@@ -198,7 +241,7 @@ class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reauth_confirm",
             data_schema=_user_schema(entry.data),
             errors=errors,
-            description_placeholders={"panel": entry.title},
+            description_placeholders={**placeholders, "panel": entry.title},
         )
 
     async def async_step_reconfigure(
@@ -206,14 +249,15 @@ class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Let the user change connection details after setup."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         entry = self._get_reconfigure_entry()
 
         if user_input is not None:
-            merged = {**entry.data, **user_input}
+            merged = _tidy({**entry.data, **user_input})
             if not merged.get(CONF_APP_ID):
                 merged[CONF_APP_ID] = str(uuid.uuid4())
 
-            info, errors = await _async_validate(self.hass, merged)
+            info, errors, placeholders = await _async_validate(self.hass, merged)
             if not errors:
                 serial = info.get("serial") or merged[CONF_PANEL_ID]
                 await self.async_set_unique_id(str(serial))
@@ -224,6 +268,7 @@ class VisonicConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reconfigure",
             data_schema=_user_schema(entry.data),
             errors=errors,
+            description_placeholders=placeholders,
         )
 
 

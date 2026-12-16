@@ -74,7 +74,7 @@ Anything that reports to a PowerManage server:
 | **PowerMax** | Complete, Complete Pro, Express, Pro |
 | **Rebadges** | Bentel and Tyco versions of the above |
 
-Built against **REST API 14.0**.
+Built against **REST API 14.0**, and in daily use on **15.0** since the Visonic servers moved to it.
 
 ---
 
@@ -271,6 +271,24 @@ If it is off:
 In order of likelihood: the keypad PIN was entered as the account password; the
 panel serial has a typo; an installer code was used instead of a user code.
 Confirm the exact same details sign in to the mobile app.
+
+</details>
+
+<details>
+<summary><b>"The server does not know panel …" or "refused panel ID …"</b></summary>
+
+Your email and password were accepted, and the server then would not open the
+panel. Its own answer is the same whatever the cause, so the integration reads
+the list of panels your account holds on that server and tells you which case
+you are in:
+
+- **It lists other panel IDs** — enter one of those, exactly as shown.
+- **Your account has no panel on this server** — the panel is registered on a
+  different server, or under a different app account. The server name is in the
+  app's About or Server screen.
+- **It refused a panel ID your account does hold**, or the list could not be
+  read — retyping will not help. Please open an issue saying which server and
+  which app (Visonic GO or Connect Alarm) you use.
 
 </details>
 
