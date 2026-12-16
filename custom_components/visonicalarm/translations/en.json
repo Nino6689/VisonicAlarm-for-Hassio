@@ -13,7 +13,7 @@
           "app_id": "App ID (optional)"
         },
         "data_description": {
-          "host": "The server your alarm reports to. Most UK and European panels use the default, visonic.tycomonitor.com. If your alarm is professionally monitored, your provider may use a different one — it is shown in the app's About or Server screen.",
+          "host": "The server your alarm reports to. Most UK and European panels use the default, visonic.tycomonitor.com. If your alarm is professionally monitored, your provider may use a different one — it is shown in the app's About or Server screen, and the ConnectAlarm app calls it Host Address.",
           "user_email": "The email you sign in to the Visonic GO or Connect Alarm app with. Not an installer or engineer account.",
           "user_password": "The password for that app account. This is not your keypad PIN.",
           "panel_id": "A short code such as ABC123, usually 6 characters. Find it in the app under panel settings, on the sticker inside the panel, or in your welcome email. Sometimes called the panel ID or panel serial.",

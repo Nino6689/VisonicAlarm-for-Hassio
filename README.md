@@ -114,7 +114,7 @@ setup fails.
 | 🔑 | **App account password** | That account's password — ⚠️ **not** your keypad PIN |
 | 🏷️ | **Panel serial number** | Identifies the alarm. A short code, usually 6 characters. In the app under panel settings, on the sticker inside the panel, or in your welcome email. Sometimes called *panel ID*. |
 | 🔢 | **Keypad PIN** | The code you type to disarm — ⚠️ use **your own user code**, not the installer or engineer one. The integration acts as that user, so it is the name that shows in the event log. |
-| 🌐 | **Monitoring server** | Leave the default unless your provider uses a different one. It is shown in the app's *About* or *Server* screen. |
+| 🌐 | **Monitoring server** | Leave the default unless your provider uses a different one. Some providers run their own, such as `ipmp.lookc.se` (LookC AB, Sweden). It is shown in the app's *About* or *Server* screen; the ConnectAlarm app calls it *Host Address*. |
 | 🆔 | **App ID** | **Leave blank.** One is generated for you. |
 
 Every field has help text in the form itself, so you do not need this page open
@@ -284,8 +284,10 @@ you are in:
 
 - **It lists other panel IDs** — enter one of those, exactly as shown.
 - **Your account has no panel on this server** — the panel is registered on a
-  different server, or under a different app account. The server name is in the
-  app's About or Server screen.
+  different server, or under a different app account. Alarm providers may run a
+  server of their own, and the same email and password can be accepted on
+  another server that knows nothing of your panel. The server name is in the
+  app's About or Server screen; the ConnectAlarm app calls it *Host Address*.
 - **It refused a panel ID your account does hold**, or the list could not be
   read — retyping will not help. Please open an issue saying which server and
   which app (Visonic GO or Connect Alarm) you use.
